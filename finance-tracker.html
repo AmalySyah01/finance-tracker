@@ -1,0 +1,484 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Ledger — Financial Tracker</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,600;9..144,700&family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+  :root{
+    --ink:#0B1220;
+    --ink-2:#121C30;
+    --ink-3:#1B2740;
+    --line: rgba(232,228,217,0.12);
+    --paper:#E8E4D9;
+    --paper-dim: rgba(232,228,217,0.62);
+    --green:#3ECF8E;
+    --red:#E8615A;
+    --gold:#C9A24B;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0;
+    background:var(--ink);
+    color:var(--paper);
+    font-family:'Inter',sans-serif;
+    min-height:100vh;
+  }
+  ::selection{background:var(--gold); color:var(--ink);}
+  .wrap{max-width:920px; margin:0 auto; padding:28px 20px 80px;}
+  header.masthead{
+    display:flex; align-items:baseline; justify-content:space-between;
+    border-bottom:1px solid var(--line); padding-bottom:18px; margin-bottom:28px;
+    flex-wrap:wrap; gap:10px;
+  }
+  .masthead h1{
+    font-family:'Fraunces',serif; font-weight:600; font-size:28px; margin:0;
+    letter-spacing:0.2px;
+  }
+  .masthead .tag{
+    font-family:'IBM Plex Mono',monospace; font-size:11px; color:var(--paper-dim);
+    letter-spacing:1.5px; text-transform:uppercase;
+  }
+  .stamp{
+    width:118px; height:118px; border-radius:50%;
+    border:1.5px solid var(--gold); color:var(--gold);
+    display:flex; flex-direction:column; align-items:center; justify-content:center;
+    font-family:'IBM Plex Mono',monospace; transform:rotate(-6deg);
+    flex-shrink:0; margin-left:auto;
+  }
+  .stamp .amt{font-size:19px; font-weight:600;}
+  .stamp .lbl{font-size:9px; letter-spacing:2px; text-transform:uppercase; margin-top:3px; opacity:0.85;}
+  .card{
+    background:var(--ink-2); border:1px solid var(--line); border-radius:10px;
+    padding:22px; margin-bottom:22px;
+  }
+  .card h2{
+    font-family:'Fraunces',serif; font-weight:600; font-size:17px; margin:0 0 14px;
+    display:flex; align-items:center; gap:8px;
+  }
+  .card h2 .num{color:var(--gold); font-family:'IBM Plex Mono',monospace; font-size:13px;}
+  .setup-row{display:flex; gap:10px; flex-wrap:wrap;}
+  input[type=text]{
+    flex:1; min-width:220px; background:var(--ink-3); border:1px solid var(--line);
+    color:var(--paper); padding:11px 12px; border-radius:6px; font-family:'IBM Plex Mono',monospace;
+    font-size:13px;
+  }
+  input[type=text]:focus{outline:none; border-color:var(--gold);}
+  button{
+    background:var(--gold); color:var(--ink); border:none; padding:11px 18px;
+    border-radius:6px; font-weight:600; cursor:pointer; font-size:13px; font-family:'Inter',sans-serif;
+    transition:opacity .15s;
+  }
+  button:hover{opacity:0.85;}
+  button.ghost{
+    background:transparent; color:var(--paper); border:1px solid var(--line);
+  }
+  button.small{padding:7px 12px; font-size:12px;}
+  button:disabled{opacity:0.4; cursor:not-allowed;}
+  .drop{
+    border:1.5px dashed var(--line); border-radius:10px; padding:36px 20px;
+    text-align:center; cursor:pointer; transition:border-color .15s, background .15s;
+  }
+  .drop:hover, .drop.drag{border-color:var(--gold); background:rgba(201,162,75,0.05);}
+  .drop .icon{font-size:26px; margin-bottom:8px; opacity:0.7;}
+  .drop .sub{font-size:12px; color:var(--paper-dim); margin-top:6px;}
+  table{width:100%; border-collapse:collapse; font-family:'IBM Plex Mono',monospace; font-size:12.5px;}
+  th{
+    text-align:left; padding:8px 6px; color:var(--paper-dim); font-weight:500;
+    border-bottom:1px solid var(--line); font-size:10.5px; letter-spacing:1px; text-transform:uppercase;
+  }
+  td{padding:9px 6px; border-bottom:1px solid var(--line); vertical-align:middle;}
+  tr:last-child td{border-bottom:none;}
+  td.amt-pos{color:var(--green); text-align:right; white-space:nowrap;}
+  td.amt-neg{color:var(--red); text-align:right; white-space:nowrap;}
+  td input, td select{
+    width:100%; background:transparent; border:1px solid transparent; color:var(--paper);
+    font-family:'IBM Plex Mono',monospace; font-size:12.5px; padding:4px; border-radius:4px;
+  }
+  td input:focus, td select:focus{outline:none; border-color:var(--gold); background:var(--ink-3);}
+  td select option{background:var(--ink-2); color:var(--paper);}
+  .row-actions{display:flex; justify-content:flex-end; gap:10px; margin-top:16px;}
+  .stats-grid{display:grid; grid-template-columns:repeat(3,1fr); gap:14px; margin-bottom:22px;}
+  .stat{background:var(--ink-2); border:1px solid var(--line); border-radius:10px; padding:16px;}
+  .stat .lbl{font-size:10.5px; text-transform:uppercase; letter-spacing:1.2px; color:var(--paper-dim);}
+  .stat .val{font-family:'IBM Plex Mono',monospace; font-size:22px; margin-top:6px; font-weight:600;}
+  .charts-grid{display:grid; grid-template-columns:1fr 1fr; gap:22px;}
+  @media (max-width:720px){
+    .charts-grid{grid-template-columns:1fr;}
+    .stats-grid{grid-template-columns:1fr;}
+  }
+  .empty{color:var(--paper-dim); font-size:13px; text-align:center; padding:24px 0;}
+  .status{font-size:12.5px; color:var(--paper-dim); margin-top:10px; font-family:'IBM Plex Mono',monospace;}
+  .status.err{color:var(--red);}
+  .status.ok{color:var(--green);}
+  .spinner{
+    display:inline-block; width:13px; height:13px; border:2px solid var(--line);
+    border-top-color:var(--gold); border-radius:50%; animation:spin 0.7s linear infinite;
+    vertical-align:middle; margin-right:6px;
+  }
+  @keyframes spin{to{transform:rotate(360deg);}}
+  a.link{color:var(--gold);}
+  .cat-tag{
+    display:inline-block; padding:2px 8px; border-radius:20px; font-size:11px;
+    border:1px solid var(--line); background:var(--ink-3);
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header class="masthead">
+    <div>
+      <h1>Ledger</h1>
+      <div class="tag">Personal Finance Register</div>
+    </div>
+    <div class="stamp" id="stamp">
+      <div class="amt" id="stampAmt">—</div>
+      <div class="lbl">Balance</div>
+    </div>
+  </header>
+
+  <div class="card" id="setupCard">
+    <h2><span class="num">01</span> Connect your Google Sheet</h2>
+    <p style="font-size:13px; color:var(--paper-dim); margin-top:0;">
+      Paste the Apps Script Web App URL (ends in <code>/exec</code>). Setup instructions are in the
+      <b>AppsScript-Backend.gs</b> file provided alongside this app.
+    </p>
+    <div class="setup-row">
+      <input type="text" id="scriptUrl" placeholder="https://script.google.com/macros/s/XXXXX/exec">
+      <button onclick="connectSheet()">Connect</button>
+    </div>
+    <div class="status" id="setupStatus"></div>
+  </div>
+
+  <div id="appBody" style="display:none;">
+
+    <div class="card">
+      <h2><span class="num">02</span> Upload a bank statement</h2>
+      <div class="drop" id="dropZone">
+        <div class="icon">⇪</div>
+        <div>Drop a PDF here, or click to choose a file</div>
+        <div class="sub">Text-based PDF statements — transactions are extracted automatically</div>
+      </div>
+      <input type="file" id="fileInput" accept="application/pdf" style="display:none;">
+      <div class="status" id="parseStatus"></div>
+    </div>
+
+    <div class="card" id="reviewCard" style="display:none;">
+      <h2><span class="num">03</span> Review before saving</h2>
+      <div style="overflow-x:auto;">
+        <table id="reviewTable">
+          <thead><tr><th>Date</th><th>Description</th><th>Category</th><th style="text-align:right;">Amount</th></tr></thead>
+          <tbody id="reviewBody"></tbody>
+        </table>
+      </div>
+      <div class="row-actions">
+        <button class="ghost small" onclick="discardReview()">Discard</button>
+        <button class="small" onclick="saveToSheet()">Save to Sheet</button>
+      </div>
+      <div class="status" id="saveStatus"></div>
+    </div>
+
+    <div class="card">
+      <h2><span class="num">04</span> Dashboard</h2>
+      <div class="stats-grid">
+        <div class="stat"><div class="lbl">Total In</div><div class="val" style="color:var(--green)" id="statIn">—</div></div>
+        <div class="stat"><div class="lbl">Total Out</div><div class="val" style="color:var(--red)" id="statOut">—</div></div>
+        <div class="stat"><div class="lbl">Transactions</div><div class="val" id="statCount">—</div></div>
+      </div>
+      <div class="charts-grid">
+        <div>
+          <canvas id="categoryChart" height="220"></canvas>
+        </div>
+        <div>
+          <canvas id="trendChart" height="220"></canvas>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2><span class="num">05</span> All transactions <button class="ghost small" style="margin-left:auto" onclick="refreshData()">Refresh</button></h2>
+      <div style="overflow-x:auto;">
+        <table id="allTable">
+          <thead><tr><th>Date</th><th>Description</th><th>Category</th><th style="text-align:right;">Amount</th></tr></thead>
+          <tbody id="allBody"><tr><td colspan="4" class="empty">No transactions yet</td></tr></tbody>
+        </table>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<script>
+pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+
+let SCRIPT_URL = '';
+let pendingTxns = [];
+let allTxns = [];
+let categoryChart, trendChart;
+
+const CATEGORIES = ['Groceries','Dining','Transport','Utilities','Rent/Mortgage','Shopping','Entertainment','Health','Income','Transfer','Fees','Uncategorized'];
+
+function connectSheet(){
+  const url = document.getElementById('scriptUrl').value.trim();
+  const status = document.getElementById('setupStatus');
+  if(!url.includes('script.google.com')){
+    status.className='status err';
+    status.textContent = 'That doesn\'t look like a valid Apps Script URL.';
+    return;
+  }
+  SCRIPT_URL = url;
+  status.className='status ok';
+  status.textContent = 'Connecting…';
+  fetch(SCRIPT_URL).then(r=>r.json()).then(data=>{
+    if(data.success){
+      status.textContent = 'Connected.';
+      document.getElementById('appBody').style.display='block';
+      refreshData();
+    } else {
+      status.className='status err';
+      status.textContent = 'Connected but got an error: ' + (data.error||'unknown');
+    }
+  }).catch(e=>{
+    status.className='status err';
+    status.textContent = 'Could not reach that URL. Check it was deployed with "Anyone" access.';
+  });
+}
+
+// --- Upload / parse ---
+const dropZone = document.getElementById('dropZone');
+const fileInput = document.getElementById('fileInput');
+dropZone.addEventListener('click', ()=>fileInput.click());
+dropZone.addEventListener('dragover', e=>{e.preventDefault(); dropZone.classList.add('drag');});
+dropZone.addEventListener('dragleave', ()=>dropZone.classList.remove('drag'));
+dropZone.addEventListener('drop', e=>{
+  e.preventDefault(); dropZone.classList.remove('drag');
+  if(e.dataTransfer.files.length) handleFile(e.dataTransfer.files[0]);
+});
+fileInput.addEventListener('change', e=>{
+  if(e.target.files.length) handleFile(e.target.files[0]);
+});
+
+async function handleFile(file){
+  const status = document.getElementById('parseStatus');
+  status.className='status';
+  status.innerHTML = '<span class="spinner"></span> Reading PDF…';
+  try{
+    const buf = await file.arrayBuffer();
+    const pdf = await pdfjsLib.getDocument({data: buf}).promise;
+    let fullText = '';
+    for(let i=1;i<=pdf.numPages;i++){
+      const page = await pdf.getPage(i);
+      const content = await page.getTextContent();
+      const lines = {};
+      content.items.forEach(item=>{
+        const y = Math.round(item.transform[5]);
+        if(!lines[y]) lines[y]=[];
+        lines[y].push(item.str);
+      });
+      const sortedY = Object.keys(lines).sort((a,b)=>b-a);
+      sortedY.forEach(y=>{ fullText += lines[y].join(' ') + '\\n'; });
+    }
+    const txns = extractTransactions(fullText, file.name);
+    if(txns.length===0){
+      status.className='status err';
+      status.textContent = 'No transactions detected. This parser looks for lines with a date and amount — your statement layout may differ.';
+      return;
+    }
+    pendingTxns = txns;
+    renderReview();
+    status.className='status ok';
+    status.textContent = 'Found ' + txns.length + ' transactions. Review below.';
+  }catch(err){
+    status.className='status err';
+    status.textContent = 'Could not parse this PDF: ' + err.message;
+  }
+}
+
+function extractTransactions(text, sourceName){
+  const lines = text.split('\\n').map(l=>l.trim()).filter(Boolean);
+  const dateRe = /(\\d{1,2}[\\/\\-\\.]\\d{1,2}[\\/\\-\\.]\\d{2,4}|\\d{1,2}\\s+(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\\s+\\d{2,4}|(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\\s+\\d{1,2},?\\s+\\d{2,4})/i;
+  const amountRe = /-?\\(?\\$?\\s?[\\d,]+\\.\\d{2}\\)?-?/g;
+  const results = [];
+  lines.forEach(line=>{
+    const dateMatch = line.match(dateRe);
+    if(!dateMatch) return;
+    const amounts = line.match(amountRe);
+    if(!amounts || amounts.length===0) return;
+    let amtStr = amounts[amounts.length-1];
+    let negative = /^\\(|-\\$?|\\)$/.test(amtStr) || /^-/.test(amtStr.trim());
+    let clean = amtStr.replace(/[\\$,()\\s]/g,'').replace(/^-/,'');
+    let value = parseFloat(clean);
+    if(isNaN(value)) return;
+    if(negative) value = -value;
+    let desc = line.replace(dateMatch[0],'').replace(amounts[amounts.length-1],'').trim();
+    desc = desc.replace(/\\s{2,}/g,' ').slice(0,80) || '(no description)';
+    results.push({
+      date: normalizeDate(dateMatch[0]),
+      description: desc,
+      category: guessCategory(desc),
+      amount: value,
+      type: value < 0 ? 'Debit' : 'Credit',
+      source: sourceName
+    });
+  });
+  return results;
+}
+
+function normalizeDate(d){ return d; }
+
+function guessCategory(desc){
+  const s = desc.toLowerCase();
+  const map = {
+    Groceries:['grocery','market','supermarket','walmart','trader joe','whole foods'],
+    Dining:['restaurant','cafe','coffee','starbucks','mcdonald','doordash','uber eats','grubhub'],
+    Transport:['uber','lyft','gas station','shell','chevron','transit','parking'],
+    Utilities:['electric','water bill','internet','phone bill','utility','comcast','verizon'],
+    'Rent/Mortgage':['rent','mortgage','landlord'],
+    Shopping:['amazon','target','best buy','mall','store'],
+    Entertainment:['netflix','spotify','cinema','movie','hulu','disney+'],
+    Health:['pharmacy','clinic','doctor','hospital','cvs','walgreens'],
+    Income:['payroll','salary','deposit','direct dep'],
+    Fees:['fee','charge','overdraft','interest'],
+  };
+  for(const [cat, keys] of Object.entries(map)){
+    if(keys.some(k=>s.includes(k))) return cat;
+  }
+  return 'Uncategorized';
+}
+
+function renderReview(){
+  const body = document.getElementById('reviewBody');
+  body.innerHTML = '';
+  pendingTxns.forEach((t, i)=>{
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td><input value="${escapeHtml(t.date)}" onchange="pendingTxns[${i}].date=this.value"></td>
+      <td><input value="${escapeHtml(t.description)}" onchange="pendingTxns[${i}].description=this.value"></td>
+      <td><select onchange="pendingTxns[${i}].category=this.value">
+        ${CATEGORIES.map(c=>`<option ${c===t.category?'selected':''}>${c}</option>`).join('')}
+      </select></td>
+      <td class="${t.amount<0?'amt-neg':'amt-pos'}">${formatMoney(t.amount)}</td>
+    `;
+    body.appendChild(tr);
+  });
+  document.getElementById('reviewCard').style.display='block';
+}
+
+function discardReview(){
+  pendingTxns = [];
+  document.getElementById('reviewCard').style.display='none';
+  document.getElementById('parseStatus').textContent='';
+}
+
+async function saveToSheet(){
+  const status = document.getElementById('saveStatus');
+  status.className='status';
+  status.innerHTML = '<span class="spinner"></span> Saving…';
+  try{
+    const res = await fetch(SCRIPT_URL, {
+      method:'POST',
+      body: JSON.stringify({action:'addTransactions', transactions: pendingTxns})
+    });
+    const data = await res.json();
+    if(data.success){
+      status.className='status ok';
+      status.textContent = 'Saved ' + data.added + ' transactions to your sheet.';
+      pendingTxns = [];
+      document.getElementById('reviewCard').style.display='none';
+      refreshData();
+    } else {
+      status.className='status err';
+      status.textContent = 'Error: ' + data.error;
+    }
+  }catch(e){
+    status.className='status err';
+    status.textContent = 'Network error saving to sheet.';
+  }
+}
+
+async function refreshData(){
+  try{
+    const res = await fetch(SCRIPT_URL);
+    const data = await res.json();
+    if(!data.success) return;
+    allTxns = data.transactions.filter(t=>t.Date);
+    renderDashboard();
+  }catch(e){
+    console.error(e);
+  }
+}
+
+function renderDashboard(){
+  let totalIn=0, totalOut=0;
+  const catTotals = {};
+  const monthTotals = {};
+  allTxns.forEach(t=>{
+    const amt = parseFloat(t.Amount)||0;
+    if(amt>=0) totalIn += amt; else totalOut += Math.abs(amt);
+    const cat = t.Category || 'Uncategorized';
+    catTotals[cat] = (catTotals[cat]||0) + Math.abs(amt);
+    const monthKey = (t.Date||'').toString().slice(0,7) || 'Unknown';
+    monthTotals[monthKey] = (monthTotals[monthKey]||0) + amt;
+  });
+  const balance = totalIn - totalOut;
+  document.getElementById('stampAmt').textContent = formatMoney(balance, true);
+  document.getElementById('statIn').textContent = formatMoney(totalIn, true);
+  document.getElementById('statOut').textContent = formatMoney(totalOut, true);
+  document.getElementById('statCount').textContent = allTxns.length;
+
+  const catCtx = document.getElementById('categoryChart').getContext('2d');
+  const catLabels = Object.keys(catTotals);
+  const catData = Object.values(catTotals);
+  if(categoryChart) categoryChart.destroy();
+  categoryChart = new Chart(catCtx, {
+    type:'doughnut',
+    data:{ labels: catLabels, datasets:[{ data: catData, backgroundColor: palette(catLabels.length), borderWidth:0 }]},
+    options:{ plugins:{ legend:{ position:'bottom', labels:{ color:'#E8E4D9', font:{family:'Inter', size:11}, boxWidth:10 } }, title:{display:true, text:'Spend by Category', color:'#E8E4D9', font:{family:'Fraunces', size:14}} } }
+  });
+
+  const sortedMonths = Object.keys(monthTotals).sort();
+  const trendCtx = document.getElementById('trendChart').getContext('2d');
+  if(trendChart) trendChart.destroy();
+  trendChart = new Chart(trendCtx, {
+    type:'line',
+    data:{ labels: sortedMonths, datasets:[{ label:'Net flow', data: sortedMonths.map(m=>monthTotals[m]), borderColor:'#C9A24B', backgroundColor:'rgba(201,162,75,0.15)', fill:true, tension:0.3 }]},
+    options:{ plugins:{ legend:{display:false}, title:{display:true, text:'Monthly Net Flow', color:'#E8E4D9', font:{family:'Fraunces', size:14}} },
+      scales:{ x:{ ticks:{color:'#E8E4D9'}, grid:{color:'rgba(232,228,217,0.08)'} }, y:{ ticks:{color:'#E8E4D9'}, grid:{color:'rgba(232,228,217,0.08)'} } } }
+  });
+
+  const allBody = document.getElementById('allBody');
+  if(allTxns.length===0){
+    allBody.innerHTML = '<tr><td colspan="4" class="empty">No transactions yet</td></tr>';
+    return;
+  }
+  allBody.innerHTML = allTxns.slice().reverse().slice(0,100).map(t=>{
+    const amt = parseFloat(t.Amount)||0;
+    return `<tr>
+      <td>${escapeHtml(String(t.Date))}</td>
+      <td>${escapeHtml(String(t.Description))}</td>
+      <td><span class="cat-tag">${escapeHtml(String(t.Category))}</span></td>
+      <td class="${amt<0?'amt-neg':'amt-pos'}">${formatMoney(amt)}</td>
+    </tr>`;
+  }).join('');
+}
+
+function palette(n){
+  const base = ['#C9A24B','#3ECF8E','#E8615A','#5B9BD5','#B084CC','#E8A33D','#4FBFA8','#D46A9F','#8FA9DB','#C7C34E'];
+  const out=[]; for(let i=0;i<n;i++) out.push(base[i%base.length]); return out;
+}
+function formatMoney(n, noSign){
+  const v = Math.abs(n).toFixed(2);
+  const sign = n<0 ? '-' : (noSign? '' : '+');
+  return sign + '$' + v.replace(/\\B(?=(\\d{3})+(?!\\d))/g, ',');
+}
+function escapeHtml(s){
+  return s.replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+</script>
+</body>
+</html>
